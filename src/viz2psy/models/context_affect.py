@@ -94,6 +94,10 @@ class ContextAffectModel(BaseModel):
 
     name = "context_affect"
     checkpoint = f"{BACKBONE}+context_affect_v1"
+    #: The registry model whose stored table this head reads (``viz2psy head``):
+    #: the head is applied on CPU to a ``vitl14`` table instead of re-running the
+    #: backbone. A model is a head exactly when it sets this.
+    backbone_model = "vitl14"
     _DESCRIPTION = (
         "Visually inferred {dim} of an on-screen character, as observers judge it from "
         "context plus character: a ridge probe on frozen CLIP ViT-L-14 (OpenAI) image "
@@ -158,10 +162,23 @@ class ContextAffectModel(BaseModel):
         self.model = model.eval().to(self.device)
         self._preprocess = preprocess
 
-    def load(self) -> None:
-        w = read_weights(weights_path())  # before the backbone: fail fast, and loudly
+    def load_head(self) -> None:
+        """Load only the head's weights (``viz2psy head`` reads stored embeddings)."""
+        w = read_weights(weights_path())
         self._W, self._b = w["W"], w["b"]
+
+    def load(self) -> None:
+        self.load_head()  # before the backbone: fail fast, and loudly
         self.load_backbone()
+
+    @property
+    def head_columns(self) -> tuple[str, ...]:
+        """The columns :meth:`apply_embeddings` returns, in order (after :meth:`load_head`)."""
+        return FEATURE_NAMES
+
+    def apply_embeddings(self, embeddings: np.ndarray) -> np.ndarray:
+        """``(n, 768)`` backbone embeddings -> ``(n, len(head_columns))`` head outputs."""
+        return apply_head(embeddings, self._W, self._b)
 
     def embed_batch(self, images: list[Image.Image]) -> np.ndarray:
         """``(n, 768)`` L2-normalised embeddings of squashed RGB images."""
@@ -176,5 +193,5 @@ class ContextAffectModel(BaseModel):
         return self.predict_batch([image])[0]
 
     def predict_batch(self, images: list[Image.Image]) -> list[dict[str, float]]:
-        out = apply_head(self.embed_batch(images), self._W, self._b)
-        return [dict(zip(FEATURE_NAMES, map(float, row))) for row in out]
+        out = self.apply_embeddings(self.embed_batch(images))
+        return [dict(zip(self.head_columns, map(float, row))) for row in out]

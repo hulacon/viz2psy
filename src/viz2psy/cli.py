@@ -36,6 +36,9 @@ Examples
 
     # List datasets in HDF5 file
     viz2psy --list-datasets data.hdf5
+
+    # Apply a probe head to a stored backbone table, on CPU (no images read)
+    viz2psy head context_affect cell/vitl14.csv -o cell/context_affect.csv
 """
 
 import argparse
@@ -1081,6 +1084,10 @@ def main():
         from viz2psy.framing import main as framing_main
 
         sys.exit(framing_main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "head":
+        from viz2psy.head import main as head_main
+
+        sys.exit(head_main(sys.argv[2:]))
     parser = argparse.ArgumentParser(
         description="Extract psychological/perceptual features from images, videos, or HDF5 bricks.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
