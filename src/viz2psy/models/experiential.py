@@ -28,7 +28,6 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image
 
 from .base import SQUASH_RECORD
 from .context_affect import BACKBONE, EMBED_DIM, ContextAffectModel, sha256
@@ -213,11 +212,10 @@ class ExperientialModel(ContextAffectModel):
             rec["probe"] = {"weights_file": None, "note": f"no weights at {path}"}
         return rec
 
-    def load(self) -> None:
-        w = read_weights(weights_path())  # before the backbone: fail fast, and loudly
+    def load_head(self) -> None:
+        w = read_weights(weights_path())
         self._W, self._b, self._columns = w["W"], w["b"], w["columns"]
-        self.load_backbone()
 
-    def predict_batch(self, images: list[Image.Image]) -> list[dict[str, float]]:
-        out = np.asarray(self.embed_batch(images), dtype=np.float64) @ self._W + self._b
-        return [dict(zip(self._columns, map(float, row))) for row in out]
+    @property
+    def head_columns(self) -> tuple[str, ...]:
+        return self._columns

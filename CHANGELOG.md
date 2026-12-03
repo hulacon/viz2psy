@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-02
+
+### Added
+- `viz2psy head MODEL BACKBONE.csv -o OUT.csv`: applies a probe head to a
+  stored backbone table on CPU, instead of re-running the backbone per head.
+  A head is a model that declares `backbone_model` (`context_affect`,
+  `experiential` and `aesthetics` read `vitl14`). The output keeps the
+  backbone table's key columns in their order. Its sidecar copies the
+  backbone sidecar's `input` (framing included) and `index_column` verbatim,
+  and adds a `backbone` block: the table's path, sha256 and row count, and its
+  model, checkpoint, package version and device. Refused, with nothing
+  written: a model that is not a head; a table without its sidecar, or whose
+  sidecar is not exactly the backbone at the backbone's checkpoint; embedding
+  columns other than the backbone's, in its order; a row count other than the
+  sidecar's; any missing embedding value. The table is read with
+  `float_precision="round_trip"`, so the head sees the stored floats exactly.
+- The head models split into `load_head()` (weights only) and
+  `apply_embeddings()`; scoring images is unchanged. aesthetics' MLP runs in
+  float32 on either path.
+
+### Changed
+- `aesthetics` imports `open_clip` when its backbone loads, not at module
+  scope, so applying its head (and importing the module) does not need it.
+
 ## [0.23.0] - 2026-11-12
 
 ### Added

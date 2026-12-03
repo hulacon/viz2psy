@@ -23,6 +23,7 @@ class ViTL14Model(ContextAffectModel):
 
     name = "vitl14"
     checkpoint = BACKBONE
+    backbone_model = None  # the backbone itself, not a head on it
     labels = {
         "default": {
             "interpretability": "opaque",

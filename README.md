@@ -47,6 +47,10 @@ viz2psy resmem movie.mp4 --frame-interval 1.0 -o scores.csv
 # stimulus_id + time; one sidecar, input.type "video_set")
 viz2psy resmem clips/*.mp4 --id-pattern 'ext-corpus-{stem}' -o scores.csv
 
+# Probe heads on a stored backbone: run the backbone once (GPU), then each head on CPU
+viz2psy vitl14 images/*.jpg -o vitl14.csv
+viz2psy head context_affect vitl14.csv -o context_affect.csv
+
 # Visualize results
 viz2psy-viz image scores.csv --browse --image-root ./images -o viewer.html
 ```
@@ -100,7 +104,7 @@ df = score_images(model, ["photo1.jpg", "photo2.jpg"])
 | `saliency` | 576 dims | Fixation density grid |
 | `aesthetics` | 1 score | Aesthetic quality |
 | `context_affect` | 2 scores | Context-inferred valence and arousal of an on-screen character (ridge probe on CLIP ViT-L-14, trained on VEATIC). **Weights are not shipped**: build them once with `scripts/train_context_affect.py` (see docs/models.md) |
-| `vitl14` | 768 dims | CLIP ViT-L-14 (OpenAI) embeddings on the squashed image: the input `context_affect` and `experiential` read, so their heads can be applied or refitted from a stored table on CPU |
+| `vitl14` | 768 dims | CLIP ViT-L-14 (OpenAI) embeddings on the squashed image: the input `context_affect`, `experiential` and `aesthetics` read, so their heads can be applied (`viz2psy head`) or refitted from a stored table on CPU |
 | `experiential` | up to 65 scores | Binder et al. (2016) experiential attributes (vision, sound, upper-limb action, fear, …; 0–6) of the object an image depicts (ridge probe on CLIP ViT-L-14, trained on THINGS photographs of the rated concepts). On a scene or film frame it reads a mixture of what is depicted. **Weights are not shipped**: the ratings are user-supplied; build them once with `scripts/train_experiential.py` (see docs/models.md). Emits exactly the attributes its weights hold |
 | `yolo` | 85 scores | Object detection counts |
 | `motion` | 7 scores | Optical-flow motion statistics — **video only** (energy, coherence, pan/tilt, radial looming, frame difference; Farnebäck flow between native-adjacent frames at each grid timestamp, in frame-heights/s) |

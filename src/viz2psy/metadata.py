@@ -273,6 +273,8 @@ class MetadataBuilder:
         self.models = {}
         self.model_features = {}
         self.total_runtime_sec = 0.0
+        #: set by ``viz2psy head``: the stored backbone table a head read
+        self.backbone = None
 
     def set_input_hdf5(self, path: Path, dataset: str, start_idx: int, end_idx: int):
         """Set input info for HDF5 brick."""
@@ -416,6 +418,8 @@ class MetadataBuilder:
             "total_runtime_sec": round(self.total_runtime_sec, 3),
             "models": self.models,
         }
+        if self.backbone is not None:
+            metadata["backbone"] = self.backbone
 
         if models_with_defs:
             metadata["feature_definitions"] = build_feature_definitions(models_with_defs)
