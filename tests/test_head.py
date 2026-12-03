@@ -152,7 +152,7 @@ def test_heads_declare_the_backbone_and_the_backbone_does_not():
     assert vl.ViTL14Model.backbone_model is None
 
 
-@pytest.mark.parametrize("model", ["vitl14", "resmem"])
+@pytest.mark.parametrize("model", ["vitl14", "llstat"])
 def test_a_model_that_is_not_a_head_is_refused(tmp_path, model):
     bb, _ = _backbone(tmp_path)
     with pytest.raises(Viz2PsyError, match="not a head"):
@@ -174,7 +174,7 @@ def test_no_sidecar_is_refused(tmp_path, monkeypatch):
 
 
 def test_a_sidecar_of_another_model_is_refused(tmp_path, monkeypatch):
-    bb, _ = _backbone(tmp_path, models=("vitl14", "clip"))
+    bb, _ = _backbone(tmp_path, models=("vitl14", "llstat"))
     _refused(tmp_path, monkeypatch, bb, "exactly one model")
 
 
