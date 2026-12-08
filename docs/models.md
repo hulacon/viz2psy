@@ -1,6 +1,6 @@
 # Models
 
-viz2psy provides wrappers for 12 computational models covering memorability, emotion, semantics, captioning, low-level statistics, and visual attention.
+viz2psy provides wrappers for computational models covering memorability, emotion, semantics, captioning, low-level statistics, and visual attention.
 
 ## Overview
 
@@ -19,6 +19,10 @@ viz2psy provides wrappers for 12 computational models covering memorability, emo
 | `saliency` | 576 dims | Attention | Fixation density prediction |
 | `aesthetics` | 1 score | Quality | Image aesthetic quality |
 | `yolo` | 85 scores | Objects | Object detection counts |
+| `oasis` | 2 scores | Emotion | Mean viewer valence and arousal |
+| `pose` | 8 scores | People | Position in depth, facing, closest pair |
+| `moten` | 83 scores | Motion | Motion energy (video only) |
+| `vjepa2` | 1024 dims | Video | Video embeddings (video only) |
 
 ---
 
@@ -116,6 +120,24 @@ Binder et al. (2016)'s experiential attributes of the object concept an image de
 from viz2psy.models.experiential import ExperientialModel
 model = ExperientialModel()
 ```
+
+### oasis
+
+The valence and arousal viewers report for an image, on average.
+
+- **Output**: `oasis_valence`, `oasis_arousal` on OASIS's 1–7 scales, linear output, not clipped
+- **Model**: ridge probe on the frozen, L2-normalised CLIP ViT-L-14 (OpenAI) image embedding, the same path as `context_affect`
+- **Construct**: the average effect of a photograph on US adults recruited online. `context_affect` reads what an on-screen character is inferred to feel instead
+- **Weights are not shipped.** OASIS is free for research use and names no licence that covers redistribution. Download `OASIS.zip` from [osf.io/6pnd7](https://osf.io/6pnd7/) and build them once (needs word2psy >= 0.14.0):
+
+  ```bash
+  python scripts/train_oasis.py embed --oasis-zip OASIS.zip --out oasis_vitl14.npz
+  python scripts/train_oasis.py fit --oasis-zip OASIS.zip --embeddings oasis_vitl14.npz \
+      --write-weights oasis_v1.npz
+  ```
+
+  Then set `VIZ2PSY_OASIS_WEIGHTS` to the file, or put it at `<torch hub dir>/viz2psy/oasis_v1.npz`. A fifth of the images is held out by series ("Dog 1" … "Dog 31" stay together); the weights file lists them in `held_out`
+- **Reference**: Kurdi, B., Lozano, S., & Banaji, M. R. (2017). *Behavior Research Methods*
 
 ---
 
@@ -364,6 +386,38 @@ Detects and counts objects using YOLOv8.
 from viz2psy.models.yolo import YOLOModel
 model = YOLOModel()
 ```
+
+---
+
+## People
+
+### pose
+
+Where people are in depth, which way they face, and how the closest pair is arranged.
+
+- **Output**: `pose_count`, `pose_body_visible`, `pose_nearest_distance`, `pose_facing_camera`; for pairs, `pose_pair_distance`, `pose_pair_depth_gap`, `pose_pair_facing`, `pose_facing_max`. Distances in metres, facing as a cosine (1 = towards, -1 = away)
+- **NaN**: everything but the count without a person, the pair columns without two, the facing columns when too little of the head and shoulders is visible
+- **Model**: person boxes from RT-DETR, 17 COCO keypoints from ViTPose+ base, metric depth from Depth Anything V2 Small (indoor); facing is the rotation of a rigid upper body that best fits the keypoints. All three checkpoints are Apache-2.0
+- **Limits**: distances are estimates (the focal length is assumed, and the depth model is trained on synthetic indoor scenes and saturates at 20 m). Facing is body and head together, not gaze. People under a tenth of the picture's height are ignored
+- **Motivated by**: Qin & Isik (2025), [arXiv:2511.03988](https://arxiv.org/abs/2511.03988)
+
+---
+
+## Video
+
+These models read several frames per row and run on video input only.
+
+### moten
+
+Motion energy: drifting Gabor filters ([pymoten](https://github.com/gallantlab/pymoten)'s default pyramid), averaged over position so the columns do not depend on the aspect ratio.
+
+- **Output**: 83 columns `moten_tf{Hz}_sf{cycles per picture height}_d{direction}`; `log(1 + energy)`, energy in CIE L* units
+- **Directions**: 0 = rightward motion, 90 = upward. pymoten 0.1.3's own labels are 180 degrees from this for drifting stimuli, against its documentation; the test suite checks the columns with gratings of known direction
+- **Time**: each row averages 0.5 s of responses and reads about 1.2 s of video. At the ends the window moves inside the video. NaN when the video is shorter than one filter (2/3 s)
+
+### vjepa2
+
+V-JEPA 2 ViT-L embedding of the 2 s of video centred on each timestamp: 16 frames, last layer, mean over space-time tokens (`vjepa2_0000` … `vjepa2_1023`; opaque). At the ends the window moves inside the video. NaN when the video is shorter than 2 s.
 
 ---
 

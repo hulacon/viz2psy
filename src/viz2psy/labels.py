@@ -10,6 +10,9 @@ A column's labels are the default with its ``columns`` entry merged in key by
 key (not a whole-object replacement). Labels say what a column is and how its
 value is computed. They describe the code, never a check of the column on a
 particular stimulus set.
+
+``window_sec`` / ``window_align`` (Contract B 1.4) are declared by the models
+whose rows read a span of video around their timestamp.
 """
 
 from __future__ import annotations
@@ -36,7 +39,10 @@ REQUIRED = ("interpretability", "derivation")
 ALLOWED_KEYS = frozenset({
     "interpretability", "derivation", "derived_from", "source_validation",
     "LongName", "Description", "Units", "Levels", "TermURL",
+    "window_sec", "window_align",
 })
+WINDOW_TOKENS = frozenset({"grid", "event"})
+WINDOW_ALIGNS = frozenset({"centred", "trailing"})
 SOURCE_VALIDATION_KEYS = frozenset({"citation", "eval_dataset", "metric", "value"})
 
 
@@ -59,6 +65,13 @@ def for_columns(labels: dict, columns: Iterable[str]) -> dict:
         "columns": {c: copy.deepcopy(e) for c, e in labels.get("columns", {}).items()
                     if c in emitted},
     }
+
+
+def shared_window(labels: dict, columns: Iterable[str]) -> float | None:
+    """The seconds of input every column reads, when all share one number (model-level ``window_sec``)."""
+    windows = {resolve(labels, c).get("window_sec") for c in columns}
+    w = windows.pop() if len(windows) == 1 else None
+    return float(w) if isinstance(w, (int, float)) else None
 
 
 def problems(labels: dict, columns: Iterable[str] | None = None) -> list[str]:
@@ -101,6 +114,14 @@ def _entry_problems(entry: dict) -> list[str]:
             out.append(f"derivation {derivation!r} requires derived_from")
     elif "derived_from" in entry:
         out.append(f"derived_from is forbidden for derivation {derivation!r}")
+    window = entry.get("window_sec")
+    seconds = isinstance(window, (int, float)) and not isinstance(window, bool) and window > 0
+    if "window_sec" in entry and not (seconds or window in WINDOW_TOKENS):
+        out.append(f"window_sec {window!r}: expected seconds > 0 or one of {sorted(WINDOW_TOKENS)}")
+    if seconds and entry.get("window_align") not in WINDOW_ALIGNS:
+        out.append(f"window_sec in seconds requires window_align, one of {sorted(WINDOW_ALIGNS)}")
+    if not seconds and "window_align" in entry:
+        out.append("window_align is only allowed with window_sec in seconds")
     for item in entry.get("source_validation", []):
         if not isinstance(item, dict) or set(item) != SOURCE_VALIDATION_KEYS:
             out.append(f"source_validation item must have exactly {sorted(SOURCE_VALIDATION_KEYS)}")
