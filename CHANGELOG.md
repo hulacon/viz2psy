@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-08
+
 ### Added
 - `moten` (video only): 83 motion energies from pymoten's Gabor pyramid,
   averaged over position. Directions are the stimulus's (0 = rightward);
