@@ -70,26 +70,30 @@ MODEL_REGISTRY = {
     "aesthetics": ("viz2psy.models.aesthetics", "AestheticsModel", "Aesthetic quality score (1-10)"),
     "context_affect": ("viz2psy.models.context_affect", "ContextAffectModel", "Context-inferred valence + arousal (VEATIC probe on CLIP ViT-L-14; weights built locally)"),
     "experiential": ("viz2psy.models.experiential", "ExperientialModel", "Binder et al. (2016) experiential attributes of the depicted object (THINGS probe on CLIP ViT-L-14; weights built locally)"),
+    "oasis": ("viz2psy.models.oasis", "OasisModel", "Mean viewer valence and arousal of an image (OASIS probe on CLIP ViT-L-14; weights built locally)"),
     "vitl14": ("viz2psy.models.vitl14", "ViTL14Model", "768-dim CLIP ViT-L-14 (OpenAI) embeddings, the backbone context_affect and experiential read"),
     "places": ("viz2psy.models.places", "PlacesModel", "365 scene + 102 attribute probabilities"),
     "yolo": ("viz2psy.models.yolo", "YOLOModel", "80 object counts + 5 summary statistics"),
     "motion": ("viz2psy.models.motion", "MotionModel", "7 optical-flow motion statistics (video only)"),
+    "moten": ("viz2psy.models.moten", "MotenModel", "83 motion energies, Gabor pyramid pooled over position (pymoten; video only)"),
+    "vjepa2": ("viz2psy.models.vjepa2", "VJEPA2Model", "1024-dim V-JEPA 2 ViT-L embeddings of the 2 s around each timestamp (video only)"),
     "faces": ("viz2psy.models.faces", "FacesModel", "5 face count/size/configuration statistics (YuNet)"),
+    "pose": ("viz2psy.models.pose", "PoseModel", "8 statistics of people's position in depth, facing and pair arrangement (RT-DETR, ViTPose+, Depth Anything V2)"),
     "depth": ("viz2psy.models.depth", "DepthModel", "6 scene-layout statistics from monocular relative depth (Depth Anything V2 small)"),
     "vgg19": ("viz2psy.models.vgg19", "VGG19Model", "15,656 layerwise VGG19 channel means (19 layers pre-ReLU @224 px + 4 block outputs post-ReLU @112 px)"),
 }
 
 # Models that read the video itself (temporal structure) rather than the
 # extracted frame grid. They error on still-image inputs.
-VIDEO_ONLY_MODELS = {"motion"}
+VIDEO_ONLY_MODELS = {"motion", "moten", "vjepa2"}
 
 
 def _reject_video_only(models: list[str], input_kind: str) -> None:
     offenders = [m for m in models if m in VIDEO_ONLY_MODELS]
     if offenders:
         raise Viz2PsyError(
-            f"{', '.join(offenders)}: video-only model(s) — motion is defined "
-            f"between frames, and {input_kind} carry no temporal structure. "
+            f"{', '.join(offenders)}: video-only model(s) — they read "
+            f"several frames per row, and {input_kind} carry no temporal structure. "
             f"Drop the model(s) or run on a video input."
         )
 

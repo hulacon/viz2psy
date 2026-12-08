@@ -4,7 +4,7 @@ This is a toolbox meant to enable bulk calculation and exploration of psychologi
 
 ## Features
 
-- **17 pre-integrated models** covering memorability, emotion, semantics, captioning, saliency, cross-modal embeddings, and more
+- **24 pre-integrated models** covering memorability, emotion, semantics, captioning, saliency, cross-modal embeddings, and more
 - **Unified CLI** for images, videos, and HDF5 image bricks
 - **Interactive visualizations** with Plotly-based dashboards
 - **Metadata sidecar files** documenting outputs and feature definitions
@@ -106,8 +106,12 @@ df = score_images(model, ["photo1.jpg", "photo2.jpg"])
 | `context_affect` | 2 scores | Context-inferred valence and arousal of an on-screen character (ridge probe on CLIP ViT-L-14, trained on VEATIC). **Weights are not shipped**: build them once with `scripts/train_context_affect.py` (see docs/models.md) |
 | `vitl14` | 768 dims | CLIP ViT-L-14 (OpenAI) embeddings on the squashed image: the input `context_affect`, `experiential` and `aesthetics` read, so their heads can be applied (`viz2psy head`) or refitted from a stored table on CPU |
 | `experiential` | up to 65 scores | Binder et al. (2016) experiential attributes (vision, sound, upper-limb action, fear, …; 0–6) of the object an image depicts (ridge probe on CLIP ViT-L-14, trained on THINGS photographs of the rated concepts). On a scene or film frame it reads a mixture of what is depicted. **Weights are not shipped**: the ratings are user-supplied; build them once with `scripts/train_experiential.py` (see docs/models.md). Emits exactly the attributes its weights hold |
+| `oasis` | 2 scores | Mean viewer valence and arousal of an image, 1–7 (ridge probe on CLIP ViT-L-14, trained on OASIS photographs). **Weights are not shipped**: build them once with `scripts/train_oasis.py` |
 | `yolo` | 85 scores | Object detection counts |
 | `motion` | 7 scores | Optical-flow motion statistics — **video only** (energy, coherence, pan/tilt, radial looming, frame difference; Farnebäck flow between native-adjacent frames at each grid timestamp, in frame-heights/s) |
+| `moten` | 83 scores | Motion energy — **video only**: a pyramid of drifting Gabor filters (pymoten; direction × spatial × temporal frequency) averaged over position |
+| `vjepa2` | 1024 dims | V-JEPA 2 ViT-L embedding of the 2 s around each timestamp — **video only** |
+| `pose` | 8 scores | People's position in depth, facing, and how the closest pair is arranged (RT-DETR, ViTPose+, Depth Anything V2 small) |
 | `faces` | 5 scores | Face count/size/configuration (OpenCV YuNet): count, total/max area, framing, face clustering |
 | `depth` | 6 scores | Scene layout from monocular relative depth (Depth Anything V2 small): foreground fraction, openness, spread/skew, depth clutter, composition — all invariant to the per-image depth normalization |
 | `vgg19` | 15,656 dims | Layerwise ImageNet VGG19 channel means: all 19 layers pre-ReLU at 224 px, plus conv1_2/conv2_2/conv3_3/conv4_3 post-ReLU at 112 px. A generic hierarchical-CNN control; whole frame resized to a square, no crop |
@@ -164,6 +168,10 @@ models you used:
 - **VEATIC** (`context_affect`): Ren, Z., Ortega, J., Wang, Y., Chen, Z., Guo, Y., Yu, S. X., & Whitney, D. (2024). VEATIC: Video-based Emotion and Affect Tracking in Context Dataset. *WACV 2024*, 4467–4477. [arXiv:2309.06745](https://arxiv.org/abs/2309.06745); rating-delay compensation after Valstar, M., et al. (2016). AVEC 2016: Depression, mood, and emotion recognition workshop and challenge. *Proc. AVEC '16*, 3–10. [doi:10.1145/2988257.2988258](https://doi.org/10.1145/2988257.2988258)
 - **Binder et al. (2016)** (`experiential`, the ratings): Binder, J. R., Conant, L. L., Humphries, C. J., Fernandino, L., Simons, S. B., Aguilar, M., & Desai, R. H. (2016). Toward a brain-based componential semantic representation. *Cognitive Neuropsychology, 33*(3–4), 130–174. [doi:10.1080/02643294.2016.1147426](https://doi.org/10.1080/02643294.2016.1147426)
 - **THINGS** (`experiential`, the training images): Hebart, M. N., Dickter, A. H., Kidder, A., Kwok, W. Y., Corriveau, A., Van Wicklin, C., & Baker, C. I. (2019). THINGS: A database of 1,854 object concepts and more than 26,000 naturalistic object images. *PLOS ONE, 14*(10), e0223792. [doi:10.1371/journal.pone.0223792](https://doi.org/10.1371/journal.pone.0223792)
+- **OASIS** (`oasis`): Kurdi, B., Lozano, S., & Banaji, M. R. (2017). Introducing the Open Affective Standardized Image Set (OASIS). *Behavior Research Methods, 49*(2), 457–470. [doi:10.3758/s13428-016-0715-3](https://doi.org/10.3758/s13428-016-0715-3)
+- **Motion energy** (`moten`): Adelson, E. H., & Bergen, J. R. (1985). Spatiotemporal energy models for the perception of motion. *JOSA A, 2*(2), 284–299; Nishimoto, S., et al. (2011). Reconstructing visual experiences from brain activity evoked by natural movies. *Current Biology, 21*(19), 1641–1646; software: [github.com/gallantlab/pymoten](https://github.com/gallantlab/pymoten)
+- **V-JEPA 2** (`vjepa2`): Assran, M., et al. (2025). V-JEPA 2: Self-supervised video models enable understanding, prediction and planning. [arXiv:2506.09985](https://arxiv.org/abs/2506.09985)
+- **ViTPose+** (`pose`, keypoints): Xu, Y., et al. (2022). ViTPose++: Vision transformer for generic body pose estimation. [arXiv:2212.04246](https://arxiv.org/abs/2212.04246); **RT-DETR** (`pose`, person boxes): Zhao, Y., et al. (2023). DETRs beat YOLOs on real-time object detection. [arXiv:2304.08069](https://arxiv.org/abs/2304.08069)
 - **VGG19** (`vgg19`): Simonyan, K., & Zisserman, A. (2015). Very deep convolutional networks for large-scale image recognition. *ICLR 2015*. [arXiv:1409.1556](https://arxiv.org/abs/1409.1556)
 - **YOLOv8** (`yolo`): Jocher, G., Chaurasia, A., & Qiu, J. (2023). Ultralytics YOLOv8 (software). [github.com/ultralytics/ultralytics](https://github.com/ultralytics/ultralytics)
 

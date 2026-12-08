@@ -249,6 +249,48 @@ FEATURE_CONFIGS: dict[str, FeatureConfig] = {
             "depth_edge_density", "depth_center_near",
         ],
     ),
+    "oasis": FeatureConfig(
+        name="oasis",
+        description="Mean viewer valence and arousal (1-7)",
+        feature_type="scalar",
+        n_dims=2,
+        timeseries=True,
+        timeseries_mode="all",
+        column_patterns=["oasis_*"],
+        scalar_features=["oasis_valence", "oasis_arousal"],
+    ),
+    "vjepa2": FeatureConfig(
+        name="vjepa2",
+        description="1024-dim V-JEPA 2 video embeddings",
+        feature_type="embedding",
+        n_dims=1024,
+        mds_clustering=True,
+        trajectories=True,
+        column_patterns=["vjepa2_*"],
+    ),
+    "moten": FeatureConfig(
+        name="moten",
+        description="83 motion energies (direction x spatial x temporal frequency)",
+        feature_type="embedding",
+        n_dims=83,
+        mds_clustering=True,
+        trajectories=True,
+        column_patterns=["moten_*"],
+    ),
+    # No projection, as for faces: most columns are missing without a pair.
+    "pose": FeatureConfig(
+        name="pose",
+        description="8 statistics of people's position, facing and pair arrangement",
+        feature_type="scalar",
+        n_dims=8,
+        timeseries=True,
+        timeseries_mode="all",
+        column_patterns=["pose_*"],
+        scalar_features=[
+            "pose_count", "pose_body_visible", "pose_nearest_distance", "pose_facing_camera",
+            "pose_pair_distance", "pose_pair_depth_gap", "pose_pair_facing", "pose_facing_max",
+        ],
+    ),
     # No projection: the distances are missing on images with no face (or
     # only one), so most rows would sit at imputed values.
     "faces": FeatureConfig(
@@ -269,7 +311,7 @@ FEATURE_CONFIGS: dict[str, FeatureConfig] = {
 #: Columns that are one dimension of something larger, not a score to read by
 #: itself: they stay out of the image viewer's "Scores" panel.
 NOT_SCORES = (
-    "clip_", "gist_", "dinov2_", "vitl14_", "vgg19_", "ebind_",
+    "clip_", "gist_", "dinov2_", "vitl14_", "vgg19_", "ebind_", "vjepa2_", "moten_",
     "saliency_", "places_", "sunattr_", "yolo_",
 )
 
@@ -420,4 +462,8 @@ experiential | Top-5      | Yes         | Yes          | Binder attributes, 0-6
 context_affect | Yes      | No          | No           | Valence, arousal
 depth        | Yes        | Yes         | Yes          | 6 scene-layout stats
 faces        | Yes        | No          | No           | Count, size, layout (NaN without faces)
+oasis        | Yes        | No          | No           | Viewer valence, arousal (1-7)
+vjepa2       | No         | Yes         | Yes          | 1024-dim video embeddings
+moten        | No         | Yes         | Yes          | 83 motion energies
+pose         | Yes        | No          | No           | People in depth, facing (NaN without people)
 """

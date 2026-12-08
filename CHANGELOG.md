@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `moten` (video only): 83 motion energies from pymoten's Gabor pyramid,
+  averaged over position. Directions are the stimulus's (0 = rightward);
+  pymoten 0.1.3 labels them 180 degrees off.
+- `vjepa2` (video only): 1,024-dim V-JEPA 2 ViT-L embedding of the 2 s around
+  each timestamp.
+- `pose`: 8 statistics of people's position in depth, facing and the closest
+  pair's arrangement (RT-DETR, ViTPose+ and Depth Anything V2 Small).
+- `oasis`: mean viewer valence and arousal, a probe on CLIP ViT-L-14. Weights
+  are built locally with `scripts/train_oasis.py`.
+- New dependency `pymoten`; the `transformers` floor is now 4.53.
 - `viz2psy-viz dashboard`: `ebind`, `experiential`, `context_affect`, `depth`
   and `faces` are in the model menu, and the image viewer has an
   "Experiential (top 15)" panel.

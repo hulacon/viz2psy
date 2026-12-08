@@ -1,6 +1,6 @@
 """`viz2psy head`: apply a probe head to a stored backbone table, on CPU.
 
-A probe head (``context_affect``, ``experiential``, ``aesthetics``) is a small
+A probe head (``context_affect``, ``experiential``, ``oasis``, ``aesthetics``) is a small
 map on a frozen backbone's embedding. Its model class names that backbone in
 ``backbone_model`` (``vitl14``). Scoring the images runs the backbone once per
 head; once a ``vitl14`` table is stored, any head on it is a CPU pass instead:

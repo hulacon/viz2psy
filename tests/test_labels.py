@@ -78,9 +78,13 @@ INVENTORY = {
     "aesthetics": lambda: ["aesthetics_score"],
     "context_affect": _module_attr("context_affect", "FEATURE_NAMES"),
     "experiential": _module_attr("experiential", "FEATURE_NAMES"),  # weights emit a subset
+    "oasis": _module_attr("oasis", "FEATURE_NAMES"),
     "places": _places_columns,
     "yolo": _yolo_columns,
     "motion": _module_attr("motion", "FEATURE_NAMES"),
+    "moten": _module_attr("moten", "FEATURE_NAMES"),
+    "vjepa2": _module_attr("vjepa2", "FEATURE_NAMES"),
+    "pose": _module_attr("pose", "FEATURE_NAMES"),
     "faces": _module_attr("faces", "FEATURE_NAMES"),
     "depth": _module_attr("depth", "FEATURE_NAMES"),
     "vgg19": _module_attr("vgg19", "column_names"),
@@ -106,6 +110,21 @@ def _pattern_regex(pattern: str) -> re.Pattern:
                                    re.escape(pattern)) + "$")
 
 
+def test_window_labels():
+    """Rows that read a span of video say so, in the labels and at model level."""
+    builder = MetadataBuilder()
+    for model, window in (("moten", 1.17), ("vjepa2", 2.0), ("faces", None)):
+        columns = INVENTORY[model]()
+        builder.add_model(model, columns, 1.0)
+        entry = builder.models[model]
+        assert entry.get("window_sec") == window
+        assert entry["labels"]["default"].get("window_align") == ("centred" if window else None)
+    base = {"interpretability": "nameable", "derivation": "formula"}
+    for bad in ({"window_sec": 2.0}, {"window_sec": "grid", "window_align": "centred"},
+                {"window_align": "centred"}, {"window_sec": 0, "window_align": "centred"}):
+        assert problems({"default": {**base, **bad}, "columns": {}}), bad
+
+
 def test_inventory_covers_the_registry():
     assert set(INVENTORY) == set(MODEL_REGISTRY)
 
@@ -118,7 +137,7 @@ def test_every_column_resolves_to_valid_labels(model):
     assert problems(labels, columns) == []
 
 
-@pytest.mark.parametrize("model", ["clip", "dinov2", "vitl14", "ebind", "gist", "saliency"])
+@pytest.mark.parametrize("model", ["clip", "dinov2", "vitl14", "vjepa2", "ebind", "gist", "saliency"])
 def test_pattern_inventories_match_the_sidecar_pattern(model):
     # The inventories above are generated; check them against the pattern the
     # sidecar records, so `columns` keys are tested against real column names.

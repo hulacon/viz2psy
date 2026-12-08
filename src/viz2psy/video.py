@@ -159,6 +159,73 @@ def iter_native_frames(video_path: Path, indices):
         yield from drain()
 
 
+def shown_frames(video_path: Path) -> np.ndarray:
+    """For each tick ``n`` of the video's nominal frame rate, the stream frame on screen at ``n / fps``.
+
+    The identity for a constant-rate stream. It differs where the stream's own
+    timestamps do: a variable-rate file, dropped frames, a late second frame.
+    Its length is the video's true length in ticks. ``get_video_info``'s count
+    is the container's duration times the rate, which is too large when the
+    stream does not start at time 0 (a segment cut with its timestamps kept).
+
+    Read from the packets; nothing is decoded. Interlaced sources keep the
+    identity: every model reads them by stream index (:func:`iter_native_frames`).
+    """
+    import av
+
+    with av.open(str(video_path)) as container:
+        stream = container.streams.video[0]
+        base = float(stream.time_base)
+        stamps = [None if p.pts is None else p.pts * base
+                  for p in container.demux(stream) if p.size and not p.is_discard]
+    if not stamps or any(t is None for t in stamps) or is_interlaced(video_path):
+        return np.arange(len(stamps))
+    times = np.sort(np.array(stamps, dtype=np.float64))
+    times -= times[0]
+    fps = get_video_info(video_path)["fps"]
+    ticks = np.arange(int(times[-1] * fps + 0.5) + 1)
+    # Half a tick of tolerance: container timestamps are rounded (1 ms in Matroska).
+    return np.searchsorted(times, (ticks + 0.5) / fps, side="right") - 1
+
+
+def iter_video_frames(video_path: Path, indices, stage0=None):
+    """Yield ``(index, bgr_uint8_array)`` for the requested ticks of the nominal frame rate, in order.
+
+    Tick ``n`` is the picture on screen at ``n / fps`` (:func:`shown_frames`).
+    One sequential decode (no seeking), for models that read many frames per
+    timestamp. Interlaced sources go through :func:`iter_native_frames`.
+    ``stage0`` (:class:`viz2psy.framing.Stage0`) is applied to every frame
+    yielded. Ticks past the end of the stream are not yielded.
+    """
+    shown = shown_frames(video_path)
+    wanted = sorted({int(i) for i in indices if 0 <= int(i) < len(shown)})
+    if not wanted:
+        return
+    prepare = stage0.apply if stage0 is not None else (lambda f: f)
+    if is_interlaced(video_path):
+        for i, rgb in iter_native_frames(video_path, wanted):
+            yield i, prepare(rgb)[..., ::-1]
+        return
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise VideoError(video_path, "could not open video file")
+    try:
+        at, picture = -1, None
+        for n in wanted:
+            if shown[n] != at:
+                while at < shown[n]:
+                    if not cap.grab():
+                        return
+                    at += 1
+                ok, frame = cap.retrieve()
+                if not ok:
+                    return
+                picture = prepare(frame)
+            yield n, picture
+    finally:
+        cap.release()
+
+
 def sample_times(duration: float, frame_interval: float) -> list[float]:
     """Sample times 0, interval, 2*interval, ... <= duration.
 

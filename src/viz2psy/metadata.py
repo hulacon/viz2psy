@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from viz2psy.labels import shared_window
+
 
 def get_version() -> str:
     """Get viz2psy package version."""
@@ -66,10 +68,14 @@ def get_model_version(model_name: str) -> str:
         "aesthetics": ("open_clip_torch", "LAION"),
         "context_affect": ("open_clip_torch", None),  # preprocessing record names the weights sha256
         "experiential": ("open_clip_torch", None),  # likewise
+        "oasis": ("open_clip_torch", None),  # likewise
         "vitl14": ("open_clip_torch", None),
         "places": ("torch", None),  # inline arch; checkpoint field names the weights
         "yolo": ("ultralytics", None),
         "motion": ("opencv-python", None),  # analytic Farnebäck flow
+        "moten": ("pymoten", None),  # analytic Gabor pyramid
+        "vjepa2": ("transformers", None),  # checkpoint pins the Hub revision
+        "pose": ("transformers", None),  # likewise, three checkpoints
         "faces": ("opencv-python", None),  # YuNet via cv2.FaceDetectorYN
         "depth": ("transformers", None),
         "vgg19": ("torchvision", None),  # checkpoint field names the weights
@@ -165,6 +171,13 @@ def get_feature_info(model_name: str, feature_names: list[str]) -> dict[str, Any
     if model_name == "vitl14" and feature_names and feature_names[0].startswith("vitl14_"):
         return {
             "pattern": "vitl14_{NNN}",
+            "range": [0, count - 1],
+            "count": count
+        }
+
+    if model_name == "vjepa2" and feature_names and feature_names[0].startswith("vjepa2_"):
+        return {
+            "pattern": "vjepa2_{NNNN}",
             "range": [0, count - 1],
             "count": count
         }
@@ -394,6 +407,9 @@ class MetadataBuilder:
         emitted = set(feature_names)
         entry["nulls"] = {c: e for c, e in declared_nulls(model_name).items() if c in emitted}
         entry["labels"] = declared_labels(model_name, feature_names)
+        window = shared_window(entry["labels"], feature_names)
+        if window is not None:
+            entry["window_sec"] = window
         self.models[model_name] = entry
         self.model_features[model_name] = feature_names
         self.total_runtime_sec += runtime_sec

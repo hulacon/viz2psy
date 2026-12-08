@@ -20,10 +20,14 @@ def __getattr__(name):
         "AestheticsModel": ".aesthetics",
         "ContextAffectModel": ".context_affect",
         "ExperientialModel": ".experiential",
+        "OasisModel": ".oasis",
         "ViTL14Model": ".vitl14",
         "PlacesModel": ".places",
         "YOLOModel": ".yolo",
         "VGG19Model": ".vgg19",
+        "MotenModel": ".moten",
+        "VJEPA2Model": ".vjepa2",
+        "PoseModel": ".pose",
     }
     if name in _registry:
         import importlib

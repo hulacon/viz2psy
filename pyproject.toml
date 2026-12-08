@@ -34,10 +34,11 @@ classifiers = [
 dependencies = [
     "torch>=2.0",
     "torchvision>=0.15",
-    # Backs two registered models (caption/BLIP, depth/Depth Anything V2).
+    # Backs caption/BLIP, depth/Depth Anything V2, vjepa2 and pose.
     # Core rather than an extra so every registered model loads on a bare
     # install -- decided 2026-09-01, retiring the "depth cannot load" flag.
-    "transformers>=4.40",
+    # 4.53: V-JEPA 2 (and ViTPose, RT-DETR before it).
+    "transformers>=4.53",
     "Pillow>=9.0",
     "pandas>=1.5",
     "tqdm>=4.60",
@@ -51,6 +52,10 @@ dependencies = [
     # the first PyPI release (see release.yml).
     "deepgaze_pytorch @ git+https://github.com/matthias-k/DeepGaze@7698f8344d84f9755dd913be58d554ea8936d926",
     "ultralytics>=8.0",
+    # moten: the motion-energy filters. The test suite pins its direction labels,
+    # which 0.1.3 reverses (viz2psy.models.moten); a release that changes them
+    # must be read before the cap moves.
+    "pymoten>=0.1.3,<0.2",
     "opencv-python>=4.8",
     # Interlaced video: OpenCV cannot decode it (blank frames, ok=True), so
     # viz2psy.video deinterlaces through FFmpeg's yadif via PyAV (0.11.0).
