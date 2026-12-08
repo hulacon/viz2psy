@@ -280,6 +280,27 @@ def _get_model_columns(df: pd.DataFrame, model_name: str) -> list[str]:
     return cols
 
 
+def _saliency_summary(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Where each row's saliency grid is centred and how spread out it is.
+
+    The grid is a fixation density, in columns ``saliency_X_Y`` (column, row).
+    ``saliency_center_x`` runs 0 (left) to 1 (right), ``saliency_center_y`` 0
+    (top) to 1 (bottom); ``saliency_spread`` is the RMS distance from that
+    centre in the same units.
+    """
+    xy = np.array([[int(v) for v in c.split("_")[1:3]] for c in cols], dtype=float)
+    xy = (xy + 0.5) / (xy.max(axis=0) + 1)
+    grid = df[cols].to_numpy(dtype=float)
+    weight = grid / grid.sum(axis=1, keepdims=True)
+    center = weight @ xy
+    var = weight @ (xy ** 2) - center ** 2
+    return pd.DataFrame({
+        "saliency_center_x": center[:, 0],
+        "saliency_center_y": center[:, 1],
+        "saliency_spread": np.sqrt(var.sum(axis=1)),
+    }, index=df.index)
+
+
 def _create_timeseries_trace(
     df: pd.DataFrame,
     model_name: str,
@@ -311,6 +332,10 @@ def _create_timeseries_trace(
         variances = [(col, df[col].var()) for col in cols]
         variances.sort(key=lambda x: x[1], reverse=True)
         cols = [c for c, _ in variances[:config.top_k]]
+    elif config.timeseries_mode == "aggregate":
+        # saliency is the only such model; a line per grid cell is unreadable
+        df = _saliency_summary(df, cols)
+        cols = list(df.columns)
     elif config.timeseries_mode == "none":
         return [], []
 
@@ -852,6 +877,7 @@ def create_dashboard(
                 full_html=True,
                 include_plotlyjs='cdn',
                 config={'displayModeBar': True, 'responsive': True},
+                auto_play=False,  # a browser, not a slideshow
             )
 
             # Inject jumpToFrame function into the HTML
@@ -873,19 +899,22 @@ function jumpToFrame(idx) {
         }
     }
 }
-// Check for jump parameter on load
-window.addEventListener('load', function() {
-    const params = new URLSearchParams(window.location.search);
-    const jumpIdx = params.get('frame');
-    if (jumpIdx !== null) {
-        setTimeout(() => jumpToFrame(parseInt(jumpIdx)), 500);
+// The row to show: the one the dashboard opened this window for, then any it
+// asks for later. Frames are added after the plot is drawn, so wait for them.
+let wantedFrame = window.startFrame || 0;
+const framesReady = setInterval(function() {
+    const plotDiv = document.querySelector('.plotly-graph-div');
+    const added = plotDiv && plotDiv._transitionData && plotDiv._transitionData._frames;
+    if (added && added.length) {
+        clearInterval(framesReady);
+        jumpToFrame(wantedFrame);
     }
-    // Also check for message from parent
-    window.addEventListener('message', function(e) {
-        if (e.data && e.data.type === 'jumpToFrame') {
-            jumpToFrame(e.data.idx);
-        }
-    });
+}, 50);
+window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'jumpToFrame') {
+        wantedFrame = e.data.idx;
+        jumpToFrame(wantedFrame);
+    }
 });
 </script>
 '''
@@ -903,13 +932,16 @@ window.addEventListener('load', function() {
 
 
 def _numpy_to_python(obj):
-    """Recursively convert numpy types to Python types for JSON serialization."""
+    """Recursively convert numpy types to Python types for JSON serialization.
+
+    Floats keep 7 significant digits (float32 precision), which about halves
+    the page."""
     if isinstance(obj, np.ndarray):
-        return obj.tolist()
+        return _numpy_to_python(obj.tolist())
     elif isinstance(obj, np.integer):
         return int(obj)
-    elif isinstance(obj, np.floating):
-        return float(obj)
+    elif isinstance(obj, (float, np.floating)):
+        return float(f"{obj:.7g}")
     elif isinstance(obj, dict):
         return {k: _numpy_to_python(v) for k, v in obj.items()}
     elif isinstance(obj, (list, tuple)):
@@ -1266,12 +1298,9 @@ def _build_dashboard_html(
                 // Open new window with viewer
                 viewerWindow = window.open('', '_blank');
                 if (viewerWindow) {{
-                    viewerWindow.document.write(viewerHtml);
+                    viewerWindow.document.write(viewerHtml.replace('<head>',
+                        `<head><script>window.startFrame = ${{rowIdx}};<\\/script>`));
                     viewerWindow.document.close();
-                    // Wait for load then jump to frame
-                    setTimeout(() => {{
-                        viewerWindow.postMessage({{type: 'jumpToFrame', idx: rowIdx}}, '*');
-                    }}, 1000);
                 }} else {{
                     alert('Popup blocked. Please allow popups for this site.');
                 }}

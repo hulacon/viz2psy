@@ -25,6 +25,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from PIL import Image as PILImage
 
+from ..feature_config import NOT_SCORES
 from .base import configure_theme, encode_image_base64
 
 # For wordcloud rendering
@@ -221,16 +222,17 @@ FEATURE_RANGES = {
     "resmem_memorability": (0, 1),
     "aesthetics_score": (0, 10),  # LAION aesthetics
 
-    # Low-level stats
-    "llstat_luminance_mean": (0, 255),
-    "llstat_luminance_std": (0, 128),
-    "llstat_rms_contrast": (0, 1),
-    "llstat_r_mean": (0, 255),
-    "llstat_r_std": (0, 128),
-    "llstat_g_mean": (0, 255),
-    "llstat_g_std": (0, 128),
-    "llstat_b_mean": (0, 255),
-    "llstat_b_std": (0, 128),
+    # Low-level stats (llstat scores pixels scaled to 0-1; the std of values
+    # in 0-1 is at most 0.5)
+    "llstat_luminance_mean": (0, 1),
+    "llstat_luminance_std": (0, 0.5),
+    "llstat_rms_contrast": (0, 2),
+    "llstat_r_mean": (0, 1),
+    "llstat_r_std": (0, 0.5),
+    "llstat_g_mean": (0, 1),
+    "llstat_g_std": (0, 0.5),
+    "llstat_b_mean": (0, 1),
+    "llstat_b_std": (0, 0.5),
     "llstat_lab_l_mean": (0, 100),
     "llstat_lab_a_mean": (-128, 127),
     "llstat_lab_b_mean": (-128, 127),
@@ -238,7 +240,7 @@ FEATURE_RANGES = {
     "llstat_hf_energy": (0, 1),
     "llstat_lf_energy": (0, 1),
     "llstat_edge_density": (0, 1),
-    "llstat_colorfulness": (0, 200),
+    "llstat_colorfulness": (0, 1),
 
     # YOLO stats
     "yolo_object_count": (0, 50),
@@ -246,7 +248,36 @@ FEATURE_RANGES = {
     "yolo_object_coverage": (0, 1),
     "yolo_largest_object_ratio": (0, 1),
     "yolo_mean_confidence": (0, 1),
+
+    # Context affect (VEATIC's rating scale)
+    "context_affect_valence": (-1, 1),
+    "context_affect_arousal": (-1, 1),
+
+    # Depth layout
+    "depth_fg_fraction": (0, 1),
+    "depth_openness": (0, 1),
+    "depth_iqr": (0, 1),
+    "depth_skew": (-4, 4),
+    "depth_edge_density": (0, 0.1),
+    "depth_center_near": (-1, 1),
+
+    # Faces (distances are in half-diagonals)
+    "faces_count": (0, 20),
+    "faces_total_area": (0, 1),
+    "faces_max_area": (0, 1),
+    "faces_center_dist": (0, 1),
+    "faces_mutual_dist": (0, 2),
 }
+
+
+def _shorten(value):
+    """Floats to 4 significant digits, through nested lists. Every row of the
+    table is written into the page, and the panels show 3 decimals."""
+    if isinstance(value, (list, tuple)):
+        return [_shorten(v) for v in value]
+    if isinstance(value, (float, np.floating)):
+        return float(f"{value:.4g}")
+    return value
 
 
 def _get_available_features(row: pd.Series) -> dict[str, list[str]]:
@@ -282,6 +313,11 @@ def _get_available_features(row: pd.Series) -> dict[str, list[str]]:
     places_cols = [c for c in row.index if c.startswith("places_")]
     if places_cols:
         available["places"] = places_cols
+
+    # Check for experiential attributes
+    experiential = [c for c in row.index if c.startswith("experiential_")]
+    if experiential:
+        available["experiential"] = experiential
 
     # Check for caption
     if "caption_text" in row.index and pd.notna(row["caption_text"]):
@@ -424,12 +460,11 @@ def plot_scalars_bar(
     if not features:
         # Try to find any scalar-like features
         exclude = ["time", "index", "filename", "filepath", "image_idx"]
-        embedding_prefixes = ["clip_", "gist_", "dinov2_", "saliency_", "places_", "yolo_", "sunattr_"]
         features = [
             c for c in row.index
             if c not in exclude
             and c not in EMOTION_FEATURES
-            and not any(c.startswith(p) for p in embedding_prefixes)
+            and not c.startswith(NOT_SCORES)
             and isinstance(row[c], (int, float))
             and not pd.isna(row[c])
         ]
@@ -833,6 +868,7 @@ def _panel_label(panel_type: str) -> str:
         "saliency": "Saliency",
         "yolo": "Objects (YOLO)",
         "places": "Scenes (Places)",
+        "experiential": "Experiential (top 15)",
         "wordcloud": "Word Cloud (CLIP)",
         "caption": "Caption",
     }
@@ -927,12 +963,11 @@ def _add_feature_panel_with_config(
     elif panel_type == "scalars":
         # Find scalar features
         exclude = ["time", "index", "filename", "filepath", "image_idx"]
-        embedding_prefixes = ["clip_", "gist_", "dinov2_", "saliency_", "places_", "yolo_", "sunattr_"]
         features = [
             c for c in data_row.index
             if c not in exclude
             and c not in EMOTION_FEATURES
-            and not any(c.startswith(p) for p in embedding_prefixes)
+            and not c.startswith(NOT_SCORES)
             and isinstance(data_row[c], (int, float, np.floating))
             and not pd.isna(data_row[c])
         ]
@@ -1462,6 +1497,8 @@ def create_browsable_viewer(
             panels.append("yolo")
         if "places" in available:
             panels.append("places")
+        if "experiential" in available:
+            panels.append("experiential")
         # Note: wordcloud disabled by default (slow CLIP text encoding)
         # Can be explicitly requested via panels=["wordcloud", ...]
 
@@ -1709,7 +1746,7 @@ def create_browsable_viewer(
 
 def _create_panel_trace(panel_type: str, feature_data: dict, visible: bool | None = True) -> go.Bar | go.Heatmap | go.Scatterpolar | go.Image:
     """Create a trace for a panel type with given data."""
-    if panel_type in ("emotions_bar", "yolo", "places"):
+    if panel_type in ("emotions_bar", "yolo", "places", "experiential"):
         trace = go.Bar(
             x=feature_data.get("values", []),
             y=feature_data.get("labels", []),
@@ -1791,7 +1828,7 @@ def _create_panel_trace(panel_type: str, feature_data: dict, visible: bool | Non
 
 def _apply_panel_axis_config(fig: go.Figure, panel_type: str, img_aspect: float = 1.0) -> None:
     """Apply axis configuration for a panel type."""
-    if panel_type in ("emotions_bar", "yolo", "places"):
+    if panel_type in ("emotions_bar", "yolo", "places", "experiential"):
         fig.update_yaxes(autorange="reversed", type="category", visible=True, scaleanchor=None)
         fig.update_xaxes(type="linear", visible=True, scaleanchor=None, constrain=None)
     elif panel_type == "scalars":
@@ -1817,7 +1854,7 @@ def _get_panel_axis_updates(panel_type: str, img_aspect: float = 1.0) -> dict:
     base_x_domain = [0.52, 0.98]
     base_y_domain = [0.15, 0.92]
 
-    if panel_type in ("emotions_bar", "yolo", "places"):
+    if panel_type in ("emotions_bar", "yolo", "places", "experiential"):
         return {
             "yaxis": {
                 "autorange": "reversed",
@@ -1930,12 +1967,11 @@ def _extract_panel_data(
 
     elif panel_type == "scalars":
         exclude = ["time", "index", "filename", "filepath", "image_idx"]
-        embedding_prefixes = ["clip_", "gist_", "dinov2_", "saliency_", "places_", "yolo_", "sunattr_"]
         features = [
             c for c in row.index
             if c not in exclude
             and c not in EMOTION_FEATURES
-            and not any(c.startswith(p) for p in embedding_prefixes)
+            and not c.startswith((*NOT_SCORES, "experiential_"))  # own panel
             and isinstance(row[c], (int, float, np.floating))
             and not pd.isna(row[c])
         ]
@@ -1987,6 +2023,14 @@ def _extract_panel_data(
             labels, values = zip(*pairs)
             data = {"labels": list(labels), "values": list(values), "color": "#AB63FA"}
 
+    elif panel_type == "experiential" and "experiential" in available:
+        pairs = [(c.removeprefix("experiential_"), row[c])
+                 for c in available["experiential"] if not pd.isna(row[c])]
+        pairs = sorted(pairs, key=lambda x: x[1], reverse=True)[:15]
+        if pairs:
+            labels, values = zip(*pairs)
+            data = {"labels": list(labels), "values": list(values), "color": "#FFA15A"}
+
     elif panel_type == "emotions_spider" and "emotions" in available:
         values = [row[f] for f in available["emotions"]]
         labels = [_emotion_label(f) for f in available["emotions"]]
@@ -2011,6 +2055,9 @@ def _extract_panel_data(
         caption_text = str(row.get("caption_text", ""))
         data = {"caption": caption_text}
 
+    for key in ("values", "grid"):
+        if key in data:
+            data[key] = _shorten(data[key])
     return data
 
 

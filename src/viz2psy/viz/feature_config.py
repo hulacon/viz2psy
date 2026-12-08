@@ -201,9 +201,77 @@ FEATURE_CONFIGS: dict[str, FeatureConfig] = {
         trajectories=True,
         timeseries_mode="aggregate",
         column_patterns=["saliency_*"],
-        scalar_features=[],  # Could add center_bias, spread, etc.
+        scalar_features=[],  # aggregates are computed: dashboard._saliency_summary
+    ),
+    "ebind": FeatureConfig(
+        name="ebind",
+        description="1024-dim EBind cross-modal embeddings",
+        feature_type="embedding",
+        n_dims=1024,
+        mds_clustering=True,
+        trajectories=True,
+        column_patterns=["ebind_*"],
+    ),
+    "experiential": FeatureConfig(
+        name="experiential",
+        description="Experiential attributes of the depicted object (0-6)",
+        feature_type="named_distribution",
+        n_dims=65,  # up to 65: the attributes the weights hold
+        timeseries=True,
+        mds_clustering=True,
+        trajectories=True,
+        timeseries_mode="top_k",
+        top_k=5,
+        column_patterns=["experiential_*"],
+    ),
+    "context_affect": FeatureConfig(
+        name="context_affect",
+        description="Valence and arousal read from context",
+        feature_type="scalar",
+        n_dims=2,
+        timeseries=True,
+        timeseries_mode="all",
+        column_patterns=["context_affect_*"],
+        scalar_features=["context_affect_valence", "context_affect_arousal"],
+    ),
+    "depth": FeatureConfig(
+        name="depth",
+        description="6 scene-layout statistics from monocular depth",
+        feature_type="named_distribution",
+        n_dims=6,
+        timeseries=True,
+        mds_clustering=True,
+        trajectories=True,
+        timeseries_mode="all",
+        column_patterns=["depth_*"],
+        scalar_features=[
+            "depth_fg_fraction", "depth_openness", "depth_iqr", "depth_skew",
+            "depth_edge_density", "depth_center_near",
+        ],
+    ),
+    # No projection: the distances are missing on images with no face (or
+    # only one), so most rows would sit at imputed values.
+    "faces": FeatureConfig(
+        name="faces",
+        description="5 face count, size and layout statistics",
+        feature_type="scalar",
+        n_dims=5,
+        timeseries=True,
+        timeseries_mode="all",
+        column_patterns=["faces_*"],
+        scalar_features=[
+            "faces_count", "faces_total_area", "faces_max_area",
+            "faces_center_dist", "faces_mutual_dist",
+        ],
     ),
 }
+
+#: Columns that are one dimension of something larger, not a score to read by
+#: itself: they stay out of the image viewer's "Scores" panel.
+NOT_SCORES = (
+    "clip_", "gist_", "dinov2_", "vitl14_", "vgg19_", "ebind_",
+    "saliency_", "places_", "sunattr_", "yolo_",
+)
 
 
 def get_timeseries_features(df_columns: list[str]) -> list[str]:
@@ -345,5 +413,11 @@ yolo         | Top-10     | Yes         | Yes          | Object counts + summary
 clip         | No         | Yes         | Yes          | 512-dim semantic embeddings
 gist         | No         | Yes         | Yes          | 512-dim spatial frequency
 dinov2       | No         | Yes         | Yes          | 768-dim visual semantics
-saliency     | Aggregate  | Yes         | Yes          | 576-dim attention grid
+saliency     | Aggregate  | Yes         | Yes          | 576-dim attention grid (centre x, y and spread over time)
+vitl14       | No         | Yes         | Yes          | 768-dim visual semantics
+ebind        | No         | Yes         | Yes          | 1024-dim cross-modal embeddings
+experiential | Top-5      | Yes         | Yes          | Binder attributes, 0-6
+context_affect | Yes      | No          | No           | Valence, arousal
+depth        | Yes        | Yes         | Yes          | 6 scene-layout stats
+faces        | Yes        | No          | No           | Count, size, layout (NaN without faces)
 """

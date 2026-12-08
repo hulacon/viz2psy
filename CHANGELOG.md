@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `viz2psy-viz dashboard`: `ebind`, `experiential`, `context_affect`, `depth`
+  and `faces` are in the model menu, and the image viewer has an
+  "Experiential (top 15)" panel.
+
+### Changed
+- Dashboard pages are much smaller. Saliency over time is its centre and
+  spread (3 lines) instead of one line per grid cell (576); embedding
+  dimensions (`ebind`, `vitl14`, `vgg19`) are no longer drawn as scores in the
+  image viewer; numbers are written with 7 significant digits (4 in the image
+  viewer). Feature tables are unaffected.
+
+### Fixed
+- Clicking a point always opens the image viewer on that image. The jump was
+  sent once, a second after the window opened; a slower window missed it and
+  played through the images instead.
+- The image viewer's "Scores" panel scales `llstat` colour, luminance and
+  contrast by the ranges the model emits (0-1 pixels, not 0-255).
+
 ## [0.24.0] - 2026-12-02
 
 ### Added
