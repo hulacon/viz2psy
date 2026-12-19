@@ -113,6 +113,7 @@ df = score_images(model, ["photo1.jpg", "photo2.jpg"])
 | `vjepa2` | 1024 dims | V-JEPA 2 ViT-L embedding of the 2 s around each timestamp — **video only** |
 | `pose` | 8 scores | People's position in depth, facing, and how the closest pair is arranged (RT-DETR, ViTPose+, Depth Anything V2 small) |
 | `faces` | 5 scores | Face count/size/configuration (OpenCV YuNet): count, total/max area, framing, face clustering |
+| `scenetext` | 7 scores | Scene text (OpenCV Zoo PP-OCRv3 + CRNN): region count, union/max area, distance from centre, characters read, letter share, detection score |
 | `depth` | 6 scores | Scene layout from monocular relative depth (Depth Anything V2 small): foreground fraction, openness, spread/skew, depth clutter, composition — all invariant to the per-image depth normalization |
 | `vgg19` | 15,656 dims | Layerwise ImageNet VGG19 channel means: all 19 layers pre-ReLU at 224 px, plus conv1_2/conv2_2/conv3_3/conv4_3 post-ReLU at 112 px. A generic hierarchical-CNN control; whole frame resized to a square, no crop |
 

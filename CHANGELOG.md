@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `scenetext` model: 7 scene-text statistics per image or frame (region count, union and
+  largest area, area-weighted distance from centre, characters read, letter share, mean
+  detection score). Detection is PaddleOCR's PP-OCRv3 English DB detector, recognition the
+  English CRNN, both ONNX checkpoints from OpenCV Zoo (Apache-2.0) run through `cv2.dnn`,
+  downloaded on first use and verified by SHA-256: no new dependency. Detector settings are
+  OpenCV Zoo's defaults, not yet calibrated against human text boxes.
+
 ## [0.25.0] - 2026-12-08
 
 ### Added
