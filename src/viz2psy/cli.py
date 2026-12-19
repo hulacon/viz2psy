@@ -78,6 +78,7 @@ MODEL_REGISTRY = {
     "moten": ("viz2psy.models.moten", "MotenModel", "83 motion energies, Gabor pyramid pooled over position (pymoten; video only)"),
     "vjepa2": ("viz2psy.models.vjepa2", "VJEPA2Model", "1024-dim V-JEPA 2 ViT-L embeddings of the 2 s around each timestamp (video only)"),
     "faces": ("viz2psy.models.faces", "FacesModel", "5 face count/size/configuration statistics (YuNet)"),
+    "scenetext": ("viz2psy.models.scenetext", "SceneTextModel", "7 scene-text amount/size/position/content statistics (PP-OCRv3 + CRNN)"),
     "pose": ("viz2psy.models.pose", "PoseModel", "8 statistics of people's position in depth, facing and pair arrangement (RT-DETR, ViTPose+, Depth Anything V2)"),
     "depth": ("viz2psy.models.depth", "DepthModel", "6 scene-layout statistics from monocular relative depth (Depth Anything V2 small)"),
     "vgg19": ("viz2psy.models.vgg19", "VGG19Model", "15,656 layerwise VGG19 channel means (19 layers pre-ReLU @224 px + 4 block outputs post-ReLU @112 px)"),

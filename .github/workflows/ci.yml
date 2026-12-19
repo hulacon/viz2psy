@@ -99,7 +99,8 @@ jobs:
         #   numpy, Pillow  every model module
         #   pandas, tqdm   viz2psy/__init__ -> pipeline
         #   opencv-python  motion (Farneback flow, and the test video writer)
-        #                  and faces (YuNet via cv2.FaceDetectorYN)
+        #                  faces (YuNet via cv2.FaceDetectorYN) and scenetext
+        #                  (PP-OCRv3 + CRNN via cv2.dnn)
         #   pymoten        moten (the filter pyramid, built offline)
         #   scikit-image   skimage.data.astronaut, the deterministic real-face
         #                  asset the faces integration test scores

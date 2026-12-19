@@ -77,6 +77,7 @@ def get_model_version(model_name: str) -> str:
         "vjepa2": ("transformers", None),  # checkpoint pins the Hub revision
         "pose": ("transformers", None),  # likewise, three checkpoints
         "faces": ("opencv-python", None),  # YuNet via cv2.FaceDetectorYN
+        "scenetext": ("opencv-python", None),  # PP-OCRv3 DB + CRNN via cv2.dnn
         "depth": ("transformers", None),
         "vgg19": ("torchvision", None),  # checkpoint field names the weights
     }

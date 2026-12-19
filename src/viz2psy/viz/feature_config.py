@@ -306,6 +306,22 @@ FEATURE_CONFIGS: dict[str, FeatureConfig] = {
             "faces_center_dist", "faces_mutual_dist",
         ],
     ),
+    # No projection, for the same reason as faces: position, letter share and
+    # score are missing on pictures with no text.
+    "scenetext": FeatureConfig(
+        name="scenetext",
+        description="7 scene-text amount, size, position and content statistics",
+        feature_type="scalar",
+        n_dims=7,
+        timeseries=True,
+        timeseries_mode="all",
+        column_patterns=["scenetext_*"],
+        scalar_features=[
+            "scenetext_count", "scenetext_total_area", "scenetext_max_area",
+            "scenetext_center_dist", "scenetext_char_count",
+            "scenetext_letter_fraction", "scenetext_mean_conf",
+        ],
+    ),
 }
 
 #: Columns that are one dimension of something larger, not a score to read by

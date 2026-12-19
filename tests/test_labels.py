@@ -86,6 +86,7 @@ INVENTORY = {
     "vjepa2": _module_attr("vjepa2", "FEATURE_NAMES"),
     "pose": _module_attr("pose", "FEATURE_NAMES"),
     "faces": _module_attr("faces", "FEATURE_NAMES"),
+    "scenetext": _module_attr("scenetext", "FEATURE_NAMES"),
     "depth": _module_attr("depth", "FEATURE_NAMES"),
     "vgg19": _module_attr("vgg19", "column_names"),
 }
