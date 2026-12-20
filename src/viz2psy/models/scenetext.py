@@ -12,12 +12,23 @@ Detection scale. Every picture is resized (bilinear, aspect kept) so its long
 side is ``LONG_SIDE`` px, then padded on the right and bottom to a multiple of
 32 (the DB network's stride) with mid gray. Areas and positions are fractions of
 the resized picture, not of the padding, so they do not depend on the input's
-pixel count. The detector settings are OpenCV Zoo's defaults (binary threshold
-0.3, polygon threshold 0.5, unclip ratio 2.0, at most 200 regions). They have
-not been calibrated against human text boxes yet; read them as defaults.
+pixel count.
 
-A detected region is one line or word of text as a quadrilateral. DB expands
-each region by the unclip ratio, so boxes are somewhat larger than the glyphs.
+Calibration. The DB binary threshold, unclip ratio and region-score threshold,
+and the rule that a region counts only when the recognizer reads it, were chosen
+by a calibration against COCO-Text v2 human text boxes on COCO photographs. Image
+level, precision was scored against images with any human-marked text (illegible
+text is still text) and recall against images with legible text. Settings were
+tuned on one half of the images and checked once on the other half. OpenCV Zoo's
+defaults (binary 0.3, region score 0.5, unclip 2.0, no reading rule) flag many
+textures as text.
+
+A region counts only when the CRNN reads at least one character from it at mean
+confidence >= ``REC_THRESHOLD``. A detected region the recognizer cannot read
+is dropped from every column.
+
+A region is one line or word of text as a quadrilateral. DB expands each
+region by the unclip ratio, so boxes are somewhat larger than the glyphs.
 
 Per image:
 
@@ -66,11 +77,11 @@ RECOGNIZER = {
 CHARSET = "0123456789abcdefghijklmnopqrstuvwxyz"  # the EN CRNN's 36 classes after blank
 
 LONG_SIDE = 736  # detection input: long side in px, bilinear, aspect kept; then padded to /32
-BINARY_THRESHOLD = 0.3
-POLYGON_THRESHOLD = 0.5
-UNCLIP_RATIO = 2.0
+BINARY_THRESHOLD = 0.2   # calibrated (module docstring); OpenCV Zoo default 0.3
+POLYGON_THRESHOLD = 0.9  # region score; calibrated; default 0.5
+UNCLIP_RATIO = 1.5       # calibrated; default 2.0
 MAX_CANDIDATES = 200
-REC_THRESHOLD = 0.5  # mean per-character confidence for a region's characters to count
+REC_THRESHOLD = 0.5  # mean per-character confidence for a region to count (and its characters)
 _REC_SIZE = (100, 32)  # CRNN input (w, h), fixed
 
 FEATURE_NAMES = [
@@ -104,7 +115,8 @@ class SceneTextModel(BaseModel):
         },
         "columns": {
             "scenetext_count": {"Description": "Number of text regions (lines or words) detected by "
-                                          f"PP-OCRv3 DB on the picture resized to a long side of {LONG_SIDE} px"},
+                                          f"PP-OCRv3 DB on the picture resized to a long side of {LONG_SIDE} px "
+                                          "and read by the CRNN (calibrated settings)"},
             "scenetext_total_area": {"Description": "Area of the union of the text regions as a fraction of "
                                                "the image (DB regions are expanded around the glyphs)"},
             "scenetext_max_area": {"Description": "Largest text region's area as a fraction of the image"},
@@ -130,6 +142,8 @@ class SceneTextModel(BaseModel):
                 "binary_threshold": BINARY_THRESHOLD, "polygon_threshold": POLYGON_THRESHOLD,
                 "unclip_ratio": UNCLIP_RATIO, "max_candidates": MAX_CANDIDATES,
                 "recognition_threshold": REC_THRESHOLD,
+                "region_rule": "kept only when at least one character is read at the recognition threshold",
+                "calibration": "COCO-Text v2 human text boxes on COCO photographs (module docstring)",
                 "recognition_input": "region warped to 100 x 32 px, grayscale"}
 
     def load(self) -> None:
@@ -176,6 +190,7 @@ class SceneTextModel(BaseModel):
         quads = [np.asarray(q, dtype=np.float32).reshape(4, 2) for q in quads]
         scores = [float(s) for s in np.asarray(scores).ravel()] if len(quads) else []
         reads = [self._read(img, q) for q in quads]
+        quads, scores, reads = keep_readable(quads, scores, reads)
         return text_stats(quads, scores, reads, w, h, cv2)
 
     def _read(self, img: np.ndarray, quad: np.ndarray) -> tuple[str, float]:
@@ -202,6 +217,13 @@ def resize_long_side_padded(img: np.ndarray, long: int, cv2) -> tuple[np.ndarray
         out = cv2.copyMakeBorder(out, 0, ph - rh, 0, pw - rw, cv2.BORDER_CONSTANT,
                                  value=(127, 127, 127))
     return out, rw, rh
+
+
+def keep_readable(quads, scores, reads):
+    """The calibrated region rule: keep a region only when the CRNN reads at least one
+    character from it at mean confidence >= ``REC_THRESHOLD``."""
+    k = [i for i, (t, c) in enumerate(reads) if t and np.isfinite(c) and c >= REC_THRESHOLD]
+    return [quads[i] for i in k], [scores[i] for i in k], [reads[i] for i in k]
 
 
 def ctc_decode(logits: np.ndarray) -> tuple[str, float]:

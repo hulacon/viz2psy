@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   largest area, area-weighted distance from centre, characters read, letter share, mean
   detection score). Detection is PaddleOCR's PP-OCRv3 English DB detector, recognition the
   English CRNN, both ONNX checkpoints from OpenCV Zoo (Apache-2.0) run through `cv2.dnn`,
-  downloaded on first use and verified by SHA-256: no new dependency. Detector settings are
-  OpenCV Zoo's defaults, not yet calibrated against human text boxes.
+  downloaded on first use and verified by SHA-256: no new dependency.
+
+### Changed
+- `scenetext` is calibrated against COCO-Text v2 human text boxes: DB binary threshold 0.2
+  (was 0.3), region score 0.9 (was 0.5), unclip ratio 1.5 (was 2.0), and a region counts
+  only when the recognizer reads at least one character from it at mean confidence >= 0.5.
+  OpenCV Zoo's defaults flagged many textures as text. Unreleased, so no released output changes.
 
 ## [0.25.0] - 2026-12-08
 

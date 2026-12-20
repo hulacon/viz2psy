@@ -19,6 +19,7 @@ from viz2psy.models.scenetext import (
     REC_THRESHOLD,
     SceneTextModel,
     ctc_decode,
+    keep_readable,
     resize_long_side_padded,
     text_stats,
 )
@@ -78,6 +79,21 @@ class TestTextStats:
     def test_regions_are_clipped_to_the_image(self):
         s = text_stats([_quad(-50, -50, 100, 100)], [0.9], [("", float("nan"))], W, H, cv2)
         assert s["scenetext_max_area"] == pytest.approx(2500 / (W * H))
+
+
+class TestKeepReadable:
+    def test_drops_unread_and_low_confidence_regions(self):
+        q = [_quad(0, 0, 10, 10), _quad(20, 0, 10, 10), _quad(40, 0, 10, 10), _quad(60, 0, 10, 10)]
+        reads = [("ab", 0.9), ("", float("nan")), ("c", REC_THRESHOLD - 0.01), ("7", REC_THRESHOLD)]
+        kq, ks, kr = keep_readable(q, [0.91, 0.92, 0.93, 0.94], reads)
+        assert ks == [0.91, 0.94]
+        assert [r[0] for r in kr] == ["ab", "7"]
+        assert len(kq) == 2
+
+    def test_nothing_readable_is_no_text(self):
+        kq, ks, kr = keep_readable([_quad(0, 0, 10, 10)], [0.95], [("", float("nan"))])
+        s = text_stats(kq, ks, kr, W, H, cv2)
+        assert s["scenetext_count"] == 0.0 and math.isnan(s["scenetext_mean_conf"])
 
 
 class TestNulls:
